@@ -16,13 +16,33 @@ async def main() -> None:
     llm = get_llm(llm_provider, llm_model)
     graph = build_graph(llm)
 
-    message = input("Madeleine > ")
+    config = {"configurable": {"thread_id": "madeleine-cli"}}
 
-    result = await graph.ainvoke({
-        "messages": [HumanMessage(content=message)]
-    })
+    while True:
+        message = input("Madeleine > ")
 
-    print(result["messages"])
+        if message == "/quit":
+            break
+
+        if message.strip() == "":
+            continue
+
+        result = await graph.ainvoke(
+            {"messages": [HumanMessage(content=message)]},
+            config=config,
+        )
+
+        response = result["messages"][-1]
+        print(response.text)
+        usage = response.usage_metadata
+        if usage is not None:
+            print(
+                f"Tokens d'entrée : {usage['input_tokens']} | "
+                f"Tokens de sortie : {usage['output_tokens']}"
+            )
+        else:
+            print("Tokens d'entrée et de sortie : indisponibles.")
+        # print(result["messages"][-1])
 
 
 if __name__ == "__main__":

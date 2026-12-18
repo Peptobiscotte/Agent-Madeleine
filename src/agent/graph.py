@@ -4,6 +4,7 @@ from functools import partial
 
 from langchain_core.language_models import BaseChatModel
 from langgraph.graph import START, END, StateGraph
+from langgraph.checkpoint.memory import InMemorySaver
 
 
 def build_graph(llm: BaseChatModel):
@@ -15,4 +16,6 @@ def build_graph(llm: BaseChatModel):
     builder.add_edge(START, "chatbot")
     builder.add_edge("chatbot", END)
 
-    return builder.compile()
+    checkpointer = InMemorySaver()
+
+    return builder.compile(checkpointer=checkpointer)
