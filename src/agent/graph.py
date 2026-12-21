@@ -3,18 +3,26 @@ from .state import AgentState
 from functools import partial
 
 from langchain_core.language_models import BaseChatModel
-from langgraph.graph import START, END, StateGraph
+from langgraph.graph import START, StateGraph
 from langgraph.checkpoint.memory import InMemorySaver
+from langgraph.prebuilt import ToolNode, tools_condition
+
+from ..tools.stock import get_stock
 
 
 def build_graph(llm: BaseChatModel):
 
     builder = StateGraph(AgentState)
-    chatbot_node = partial(chatbot, llm=llm)
+    tools = [get_stock]
+    llm_with_tools = llm.bind_tools(tools)
+    chatbot_node = partial(chatbot, llm=llm_with_tools)
 
     builder.add_node("chatbot", chatbot_node)
+    builder.add_node("tools", ToolNode(tools))
+
     builder.add_edge(START, "chatbot")
-    builder.add_edge("chatbot", END)
+    builder.add_conditional_edges("chatbot", tools_condition)
+    builder.add_edge("tools", "chatbot")
 
     checkpointer = InMemorySaver()
 
