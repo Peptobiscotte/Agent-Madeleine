@@ -1,19 +1,18 @@
-from .nodes import chatbot
-from .state import AgentState
 from functools import partial
 
 from langchain_core.language_models import BaseChatModel
+from langchain_core.tools import BaseTool
 from langgraph.graph import START, StateGraph
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.prebuilt import ToolNode, tools_condition
 
-from ..tools.stock import get_stock
+from .nodes import chatbot
+from .state import AgentState
 
 
-def build_graph(llm: BaseChatModel):
+def build_graph(llm: BaseChatModel, tools: list[BaseTool]):
 
     builder = StateGraph(AgentState)
-    tools = [get_stock]
     llm_with_tools = llm.bind_tools(tools)
     chatbot_node = partial(chatbot, llm=llm_with_tools)
 
