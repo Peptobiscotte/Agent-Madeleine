@@ -10,6 +10,7 @@ from ..agent.llm import get_llm
 
 from ..integrations.notion import get_notion_client
 from ..tools.stock import build_stock_tool
+from ..tools.product import build_product_tool
 
 
 async def main() -> None:
@@ -19,6 +20,7 @@ async def main() -> None:
 
     token = os.environ["NOTION_TOKEN"]
     stock_source_id = os.environ["NOTION_STOCK_DATA_SOURCE_ID"]
+    product_source_id = os.environ["NOTION_CATALOG_DATA_SOURCE_ID"]
     client = get_notion_client(token)
 
     try:
@@ -28,8 +30,13 @@ async def main() -> None:
             data_source_id=stock_source_id,
         )
 
+        product_tool = build_product_tool(
+            client=client,
+            data_source_id=product_source_id,
+        )
+
         llm = get_llm(llm_provider, llm_model)
-        graph = build_graph(llm, tools=[stock_tool])
+        graph = build_graph(llm, tools=[stock_tool, product_tool])
 
         config = {"configurable": {"thread_id": "madeleine-cli"}}
         previous_message_count = 0
@@ -48,17 +55,22 @@ async def main() -> None:
                 config=config,
             )
 
-            # L'historique contient aussi les échanges précédents : ne pas les recompter.
+            # Ne pas recompter les messages des échanges précédents.
             turn_messages = result["messages"][previous_message_count:]
             previous_message_count = len(result["messages"])
-            ai_messages = [msg for msg in turn_messages if isinstance(msg, AIMessage)]
+            ai_messages = [
+                msg for msg in turn_messages if isinstance(msg, AIMessage)
+            ]
 
             for msg in turn_messages:
                 if isinstance(msg, AIMessage):
                     for call in msg.tool_calls:
+                        arguments = json.dumps(
+                            call["args"], ensure_ascii=False
+                        )
                         print(
                             f"[TOOL CALL] {call['name']} | id={call['id']} | "
-                            f"args={json.dumps(call['args'], ensure_ascii=False)}"
+                            f"args={arguments}"
                         )
                 elif isinstance(msg, ToolMessage):
                     print(
@@ -84,13 +96,15 @@ async def main() -> None:
                 output_tokens = sum(usage["output_tokens"] for usage in usages)
                 total_tokens = sum(usage["total_tokens"] for usage in usages)
                 coverage = (
-                    f" (partiel : {len(usages)}/{len(ai_messages)} appels renseignés)"
+                    f" (partiel : {len(usages)}/{len(ai_messages)} "
+                    "appels renseignés)"
                     if len(usages) < len(ai_messages)
                     else ""
                 )
                 print(
                     f"[TOKENS] Échange courant{coverage} | "
-                    f"Entrée : {input_tokens} | Sortie : {output_tokens} | Total : {total_tokens}"
+                    f"Entrée : {input_tokens} | Sortie : {output_tokens} | "
+                    f"Total : {total_tokens}"
                 )
             else:
                 print("[TOKENS] Échange courant : métriques indisponibles.")

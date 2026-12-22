@@ -4,7 +4,7 @@ import os
 from dotenv import load_dotenv
 
 from ..integrations.notion import get_notion_client
-from ..integrations.notion_stock import find_stock
+from ..integrations.notion_catalog import find_product
 
 
 async def main() -> None:
@@ -18,15 +18,14 @@ async def main() -> None:
         print("Connexion Notion réussie.")
         print("Nom :", identity.get("name"))
         print("Type :", identity["type"])
-        print("ID :", identity["id"])
+        print("ID :", identity["id"], "\n")
 
-        stock = await find_stock(
-            client=client,
-            data_source_id=os.environ["NOTION_STOCK_DATA_SOURCE_ID"],
-            ingredient="Farine T55",
+        database = await client.databases.retrieve(
+            database_id=os.environ["NOTION_CATALOG_DATABASE_ID"]
         )
 
-        print(stock)
+        for source in database["data_sources"]:
+            print(await find_product(client, source["id"], "Pain complet"))
 
     finally:
         await client.aclose()
