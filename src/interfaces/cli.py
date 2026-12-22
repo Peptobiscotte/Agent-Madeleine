@@ -10,7 +10,7 @@ from ..agent.llm import get_llm
 
 from ..integrations.notion import get_notion_client
 from ..tools.stock import build_all_stocks_tool, build_stock_tool
-from ..tools.product import build_product_tool
+from ..tools.product import build_all_products_tool, build_product_tool
 
 
 async def main() -> None:
@@ -40,9 +40,17 @@ async def main() -> None:
             data_source_id=product_source_id,
         )
 
+        all_products_tool = build_all_products_tool(
+            client=client,
+            data_source_id=product_source_id,
+        )
+
         llm = get_llm(llm_provider, llm_model)
         graph = build_graph(
-            llm, tools=[stock_tool, all_stocks_tool, product_tool],
+            llm,
+            tools=[
+                stock_tool, all_stocks_tool, product_tool, all_products_tool,
+            ],
         )
 
         config = {"configurable": {"thread_id": "madeleine-cli"}}

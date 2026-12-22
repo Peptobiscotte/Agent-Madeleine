@@ -29,8 +29,9 @@ effectue de vrais appels au LLM et à Notion.
 make run_notion_check
 ```
 
-Le diagnostic vérifie l'authentification Notion et affiche tous les ingrédients,
-sans appeler le LLM. Le jeton et les autres secrets restent dans `.env`, ignoré
+Le diagnostic vérifie l'authentification Notion et affiche tous les ingrédients
+et tous les produits, sans appeler le LLM. Le jeton et les autres secrets
+restent dans `.env`, ignoré
 par Git ; `.env.example` contient uniquement des variables vides et des valeurs
 de configuration non sensibles.
 
@@ -46,19 +47,22 @@ outils. `InMemorySaver` conserve les messages pendant la session ; ils sont
 perdus à l'arrêt du processus. Le client Notion est partagé par les outils et
 fermé à la sortie du CLI, y compris en cas d'erreur.
 
-## Pourquoi deux outils simples pour les stocks ?
+## Pourquoi des outils ciblés et des listes complètes ?
 
 | Outil | Rôle |
 | --- | --- |
 | `get_stock(ingredient)` | Chercher un ingrédient nommé et signaler une absence ou une ambiguïté. |
 | `get_all_stocks()` | Retourner toutes les fiches d'ingrédients, sans filtre, tri ou limite. |
 | `get_product(product)` | Consulter une fiche du catalogue, dont les prix et la marge enregistrée. |
+| `get_all_products()` | Retourner toutes les fiches du catalogue, y compris les produits indisponibles, sans filtre, tri ou limite. |
 
-La table fournie contient environ 14 ingrédients. À cette échelle, transmettre
-la liste complète permet au modèle de répondre aux demandes transversales :
-inventaire, ingrédients d'un fournisseur ou stocks sous leur seuil. La lecture
-est paginée, afin de récupérer toutes les lignes même si Notion répartit les
-résultats sur plusieurs réponses.
+Les tables fournies contiennent environ 14 ingrédients et 12 produits.
+À cette échelle, transmettre la liste complète permet au modèle de répondre aux
+demandes transversales : inventaire, ingrédients d'un fournisseur, stocks sous
+leur seuil, produits d'une catégorie ou comparaison des marges. La lecture est
+paginée, afin de récupérer toutes les lignes même si Notion répartit les
+résultats sur plusieurs réponses. La liste du catalogue conserve les produits
+indisponibles : leur disponibilité est une propriété explicite de chaque fiche.
 
 Ce choix réduit le schéma des outils et le code métier à maintenir. La recherche
 d'une fiche reste ciblée ; les questions globales utilisent une seule fonction
@@ -75,11 +79,13 @@ La liste complète augmente les tokens transmis et l'historique conversationnel.
 Cette approche est adaptée au petit jeu de données de démonstration ; une base
 plus volumineuse ou des calculs critiques justifieraient des requêtes ciblées et
 des agrégations validées dans le code. Les outils relisent Notion à chaque appel,
-sans cache applicatif.
+sans cache applicatif. Le modèle peut réutiliser les résultats précédents si
+ceux-ci suffisent à répondre à une relance ; il doit relire les données pour une
+actualisation demandée ou après une modification signalée.
 
 ## Périmètre du prototype
 
 Les stocks et le catalogue sont connectés à Notion. La lecture des ventes,
 le parcours de commande fournisseur avec SMTP et enregistrement Notion, et
-l'interface Chainlit restent à développer. La simple présence de trois outils
-ne valide pas à elle seule tous les parcours métier du sujet.
+l'interface Chainlit restent à développer. Le nombre d'outils ne valide pas à
+lui seul tous les parcours métier du sujet.

@@ -7,6 +7,7 @@ from dotenv import load_dotenv
 from ..integrations.notion import get_notion_client
 
 from ..tools.stock import build_all_stocks_tool
+from ..tools.product import build_all_products_tool
 
 
 async def main() -> None:
@@ -43,7 +44,16 @@ async def main() -> None:
             data_source_id=os.environ["NOTION_STOCK_DATA_SOURCE_ID"],
         )
         stocks = await all_stocks_tool.ainvoke({})
+        print("\nStocks ingrédients :")
         print(json.dumps(stocks, ensure_ascii=False, indent=2))
+
+        all_products_tool = build_all_products_tool(
+            client=client,
+            data_source_id=os.environ["NOTION_CATALOG_DATA_SOURCE_ID"],
+        )
+        products = await all_products_tool.ainvoke({})
+        print("\nCatalogue produits :")
+        print(json.dumps(products, ensure_ascii=False, indent=2))
 
     finally:
         await client.aclose()
