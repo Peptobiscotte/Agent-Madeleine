@@ -76,7 +76,7 @@ async def list_products(
 ) -> list[dict]:
     """Retrieve all catalog records with pagination.
 
-    Unavailable products are included. Every page uses the individual parser.
+    Include unavailable products and use the same parser as individual lookups.
     """
     pages = await async_collect_paginated_api(
         client.data_sources.query,

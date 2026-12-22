@@ -11,6 +11,7 @@ from ..agent.llm import get_llm
 from ..integrations.notion import get_notion_client
 from ..tools.stock import build_all_stocks_tool, build_stock_tool
 from ..tools.product import build_all_products_tool, build_product_tool
+from ..tools.sales import build_all_sales_tool, build_sales_tool
 
 
 async def main() -> None:
@@ -21,6 +22,7 @@ async def main() -> None:
     token = os.environ["NOTION_TOKEN"]
     stock_source_id = os.environ["NOTION_STOCK_DATA_SOURCE_ID"]
     product_source_id = os.environ["NOTION_CATALOG_DATA_SOURCE_ID"]
+    sales_source_id = os.environ["NOTION_SALES_DATA_SOURCE_ID"]
     client = get_notion_client(token)
 
     try:
@@ -45,11 +47,26 @@ async def main() -> None:
             data_source_id=product_source_id,
         )
 
+        sales_tool = build_sales_tool(
+            client=client,
+            data_source_id=sales_source_id,
+        )
+
+        all_sales_tool = build_all_sales_tool(
+            client=client,
+            data_source_id=sales_source_id,
+        )
+
         llm = get_llm(llm_provider, llm_model)
         graph = build_graph(
             llm,
             tools=[
-                stock_tool, all_stocks_tool, product_tool, all_products_tool,
+                stock_tool,
+                all_stocks_tool,
+                product_tool,
+                all_products_tool,
+                sales_tool,
+                all_sales_tool,
             ],
         )
 
@@ -127,6 +144,7 @@ async def main() -> None:
 
     finally:
         await client.aclose()
+
 
 if __name__ == "__main__":
     asyncio.run(main())
