@@ -70,6 +70,21 @@ def parse_product_page(page: dict) -> dict:
     }
 
 
+async def list_products(
+    client: AsyncClient,
+    data_source_id: str,
+) -> list[dict]:
+    """Retrieve all catalog records with pagination.
+
+    Include unavailable products and use the same parser as individual lookups.
+    """
+    pages = await async_collect_paginated_api(
+        client.data_sources.query,
+        data_source_id=data_source_id,
+    )
+    return [parse_product_page(page) for page in pages]
+
+
 async def find_product(
     client: AsyncClient,
     data_source_id: str,

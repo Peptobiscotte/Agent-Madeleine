@@ -1,12 +1,11 @@
 import asyncio
-import json
 import os
 
 from dotenv import load_dotenv
 
 from ..integrations.notion import get_notion_client
 
-from ..tools.stock import build_all_stocks_tool
+from ..integrations.notion_sales import find_sales
 
 
 async def main() -> None:
@@ -16,34 +15,23 @@ async def main() -> None:
     client = get_notion_client(token)
 
     try:
-        identity = await client.users.me()
-        print("Connexion Notion réussie.")
-        print("Nom :", identity.get("name"))
-        print("Type :", identity["type"])
-        print("ID :", identity["id"], "\n")
+        # identity = await client.users.me()
+        # print("Connexion Notion réussie.")
+        # print("Nom :", identity.get("name"))
+        # print("Type :", identity["type"])
+        # print("ID :", identity["id"], "\n")
 
-        # database = await client.databases.retrieve(
-        #     database_id=os.environ["NOTION_SALES_DATABASE_ID"]
+        # res = await list_sales(
+        #     client, os.environ["NOTION_SALES_DATA_SOURCE_ID"],
         # )
+        # for sale in res:
+        #     print(sale, "\n")
 
-        # for source in database["data_sources"]:
-        #     pages = await async_collect_paginated_api(
-        #         client.data_sources.query,
-        #         data_source_id=source["id"],
-        #     )
-
-        #     print(pages[0])
-        #     print(f"{source["id"]}")
-        #     print("\n\n")
-        #     for key, val in pages[0]["properties"].items():
-        #         print(key)
-
-        all_stocks_tool = build_all_stocks_tool(
-            client=client,
-            data_source_id=os.environ["NOTION_STOCK_DATA_SOURCE_ID"],
-        )
-        stocks = await all_stocks_tool.ainvoke({})
-        print(json.dumps(stocks, ensure_ascii=False, indent=2))
+        print(await find_sales(
+            client,
+            os.environ["NOTION_SALES_DATA_SOURCE_ID"],
+            "2026-02-12",
+        ))
 
     finally:
         await client.aclose()
