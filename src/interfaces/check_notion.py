@@ -1,10 +1,12 @@
 import asyncio
+import json
 import os
 
 from dotenv import load_dotenv
 
 from ..integrations.notion import get_notion_client
-from ..integrations.notion_catalog import find_product
+
+from ..tools.stock import build_all_stocks_tool
 
 
 async def main() -> None:
@@ -20,12 +22,28 @@ async def main() -> None:
         print("Type :", identity["type"])
         print("ID :", identity["id"], "\n")
 
-        database = await client.databases.retrieve(
-            database_id=os.environ["NOTION_CATALOG_DATABASE_ID"]
-        )
+        # database = await client.databases.retrieve(
+        #     database_id=os.environ["NOTION_SALES_DATABASE_ID"]
+        # )
 
-        for source in database["data_sources"]:
-            print(await find_product(client, source["id"], "Pain complet"))
+        # for source in database["data_sources"]:
+        #     pages = await async_collect_paginated_api(
+        #         client.data_sources.query,
+        #         data_source_id=source["id"],
+        #     )
+
+        #     print(pages[0])
+        #     print(f"{source["id"]}")
+        #     print("\n\n")
+        #     for key, val in pages[0]["properties"].items():
+        #         print(key)
+
+        all_stocks_tool = build_all_stocks_tool(
+            client=client,
+            data_source_id=os.environ["NOTION_STOCK_DATA_SOURCE_ID"],
+        )
+        stocks = await all_stocks_tool.ainvoke({})
+        print(json.dumps(stocks, ensure_ascii=False, indent=2))
 
     finally:
         await client.aclose()

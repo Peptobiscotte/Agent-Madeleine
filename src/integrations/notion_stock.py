@@ -35,6 +35,9 @@ def parse_stock_page(page: dict) -> dict:
     delivery = props.get("Dernière livraison", {}).get("date")
     last_delivery = delivery.get("start") if delivery else None
 
+    # Prix en euros par unité indiquée dans la fiche (kg, L, etc.).
+    unit_price = props.get("Prix unitaire (€)", {}).get("number")
+
     stock: dict = {}
 
     stock["ingredient"] = ingredient
@@ -43,8 +46,21 @@ def parse_stock_page(page: dict) -> dict:
     stock["threshold"] = thresh
     stock["supplier"] = supplier
     stock["last_delivery"] = last_delivery
+    stock["unit_price"] = unit_price
 
     return stock
+
+
+async def list_stocks(
+    client: AsyncClient,
+    data_source_id: str,
+) -> list[dict]:
+    """Retrieve all stock records with pagination and parse each ingredient."""
+    pages = await async_collect_paginated_api(
+        client.data_sources.query,
+        data_source_id=data_source_id,
+    )
+    return [parse_stock_page(page) for page in pages]
 
 
 async def find_stock(
