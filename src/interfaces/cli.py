@@ -17,6 +17,7 @@ from ..tools.orders import (
 )
 from ..tools.stock import build_all_stocks_tool, build_stock_tool
 from ..tools.product import build_all_products_tool, build_product_tool
+from ..tools.profitability import build_profitability_tool
 from ..tools.sales import build_all_sales_tool, build_sales_tool
 
 
@@ -62,6 +63,11 @@ async def main() -> None:
             data_source_id=product_source_id,
         )
 
+        profitability_tool = build_profitability_tool(
+            client=client,
+            data_source_id=product_source_id,
+        )
+
         sales_tool = build_sales_tool(
             client=client,
             data_source_id=sales_source_id,
@@ -103,6 +109,7 @@ async def main() -> None:
                 all_stocks_tool,
                 product_tool,
                 all_products_tool,
+                profitability_tool,
                 sales_tool,
                 all_sales_tool,
                 orders_tool,
