@@ -1,0 +1,7 @@
+img[src*="/logo"] {
+    width: 600px !important;
+    height: auto !important;
+    max-width: 90% !important;
+    max-height: none !important;
+    object-fit: contain;
+}

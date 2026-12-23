@@ -8,7 +8,8 @@ l'effet d'un changement de prix sur un produit.
 
 ## Installation et lancement
 
-Prérequis : Python 3.14 ou supérieur et uv.
+Prérequis : Python 3.13 et uv. Le fichier `.python-version` sélectionne cette
+version : Chainlit 2.12 ne prend pas en charge Python 3.14.
 
 ```bash
 make install
@@ -58,18 +59,59 @@ Le jeton et les autres secrets restent dans `.env`, ignoré
 par Git ; `.env.example` contient uniquement des variables vides et des valeurs
 de configuration non sensibles.
 
+## Interface Chainlit
+
+```bash
+make run_ui
+```
+
+Ouvrir <http://127.0.0.1:8000>. Une nouvelle conversation propose quatre
+suggestions : vérifier les stocks, consulter les ventes, simuler un nouveau
+prix et préparer une commande. Cliquer sur une suggestion envoie la question
+correspondante à l'agent ; il reste possible d'écrire librement.
+
+L'interface initialise un agent par session avec la configuration du `.env`.
+L'affichage des suggestions ne consomme aucun token ; envoyer un message
+effectue de vrais appels au LLM et peut déclencher les outils Notion ou SMTP
+selon la demande. La suggestion de commande demande uniquement une préparation,
+sans envoi de mail. Les appels d'outils et leurs résultats sont repliables ;
+les métriques de tokens restent affichées dans le CLI.
+
+Les suggestions restent visibles jusqu'au premier message. Le fichier
+`.chainlit/config.toml` et les ressources de `public/` partagent les réglages
+et l'apparence de l'interface ; les traductions générées restent ignorées.
+
+La commande utilise `uv run python -m chainlit` depuis la racine du projet,
+afin de rendre les imports `from src...` accessibles. Elle recharge
+l'application après une modification du code.
+Arrêter le serveur avec `Ctrl+C`.
+
+La reprise automatique après une déconnexion n'est pas encore prise en charge :
+le client Notion est fermé à la déconnexion. Démarrer une nouvelle conversation
+pour retrouver un agent utilisable ; l'historique et les commandes en attente
+de la session précédente ne sont pas repris.
+
+Chainlit est utilisé pour ce prototype ; sa documentation le signale comme
+[archivé et non maintenu](https://docs.chainlit.io/get-started/installation).
+
 ## Architecture actuelle
 
 - `src/integrations/` : client Notion, requêtes paginées et conversion des fiches.
 - `src/tools/` : fonctions métier exposées au modèle avec LangChain.
 - `src/services/` : validation, composition du mail, envoi et reprise des commandes.
 - `src/agent/` : modèle, prompt système, état et graphe LangGraph.
-- `src/interfaces/` : conversation CLI et diagnostic Notion.
+- `src/interfaces/` : conversations CLI et Chainlit, et diagnostic Notion.
 
 Le graphe alterne entre le modèle et `ToolNode` tant que le modèle demande des
 outils. `InMemorySaver` conserve les messages pendant la session ; ils sont
 perdus à l'arrêt du processus. Le client Notion est partagé par les outils et
 fermé à la sortie du CLI, y compris en cas d'erreur.
+
+`src/agent/factory.py` centralise la construction du modèle, des onze outils
+et du graphe dans `build_agent(client)`. Chaque appel crée sa propre mémoire
+et ses commandes en attente. L'interface charge les variables d'environnement,
+crée le client Notion et assure sa fermeture. Le CLI et Chainlit utilisent
+cette même fonction.
 
 ## Pourquoi des outils ciblés et des listes complètes ?
 
