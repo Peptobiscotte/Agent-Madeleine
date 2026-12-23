@@ -2,8 +2,8 @@
 
 Prototype local d'assistant pour Madeleine Croûton, boulangère-pâtissière.
 Il consulte dans Notion des données fictives de stocks, de catalogue et de
-ventes. Il peut envoyer une commande fournisseur par SMTP et l'enregistrer
-dans Notion.
+ventes. Il peut consulter l'historique des commandes fournisseurs, envoyer une
+nouvelle commande par SMTP et l'enregistrer dans Notion.
 
 ## Installation et lancement
 
@@ -80,6 +80,8 @@ fermé à la sortie du CLI, y compris en cas d'erreur.
 | `get_all_products()` | Retourner toutes les fiches du catalogue, y compris les produits indisponibles, sans filtre, tri ou limite. |
 | `get_sales(date)` | Consulter les ventes d'une date au format `YYYY-MM-DD`. |
 | `get_all_sales()` | Récupérer l'historique complet pour analyser plusieurs dates. |
+| `get_orders(date)` | Consulter les commandes enregistrées à une date au format `YYYY-MM-DD`. |
+| `get_all_orders()` | Lire toutes les commandes, y compris les brouillons, pour consulter l'historique ou plusieurs dates. |
 | `place_supplier_order(ingredient, quantity, unit)` | Résoudre le fournisseur, envoyer le mail et enregistrer la commande. |
 | `resume_supplier_order(reference)` | Reprendre uniquement l'enregistrement Notion d'une commande partielle. |
 
@@ -112,6 +114,18 @@ actualisation demandée ou après une modification signalée.
 
 ## Commandes et reprise
 
+La lecture des commandes fournit la référence, le fournisseur, l'email, la
+date, les produits commandés, le montant estimé, le statut, les notes et le
+lien Notion. Les résultats sont paginés et tous les statuts sont inclus.
+Les champs facultatifs inconnus restent à `None`, et les produits commandés
+restent du texte. Le montant estimé ne constitue pas un montant facturé.
+
+Exemples de consultation : « Qu'ai-je commandé le 23 décembre 2026 ? » utilise
+la recherche par date ; « Liste toutes mes commandes » ou « Quelles commandes
+sont marquées comme livrées ? » utilise la liste complète. Le modèle sélectionne
+les fiches utiles sans envoyer de mail ni créer de ligne. Une liste vide ne
+prouve pas l'absence d'envoi SMTP.
+
 Une commande relit sa fiche de stock pour obtenir le fournisseur, son email,
 l'unité et le prix. Python valide la quantité et l'unité, puis génère une
 référence unique et la date réelle à Paris. Le modèle ne reçoit pas les
@@ -139,6 +153,9 @@ Des vérifications avec services simulés ont également été effectuées penda
 le développement, notamment pour l'échec d'écriture après un envoi SMTP réussi
 et la reprise sans deuxième email. Elles ne constituent pas une validation
 réelle de ces scénarios d'échec auprès des services externes.
+
+La consultation des commandes par date et de l'historique complet est vérifiée
+localement avec un modèle et des réponses Notion simulés, sans appel externe.
 
 Les stocks, le catalogue, les ventes et les commandes sont branchés au CLI.
 La fonction métier supplémentaire du troisième outil reste à développer.

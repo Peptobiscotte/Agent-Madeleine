@@ -10,6 +10,8 @@ from ..agent.llm import get_llm
 
 from ..integrations.notion import get_notion_client
 from ..tools.orders import (
+    build_all_orders_tool,
+    build_orders_tool,
     build_supplier_order_recovery_tool,
     build_supplier_order_tool,
 )
@@ -70,6 +72,15 @@ async def main() -> None:
             data_source_id=sales_source_id,
         )
 
+        orders_tool = build_orders_tool(
+            client=client,
+            data_source_id=order_source_id,
+        )
+        all_orders_tool = build_all_orders_tool(
+            client=client,
+            data_source_id=order_source_id,
+        )
+
         order_tool = build_supplier_order_tool(
             client=client,
             stock_data_source_id=stock_source_id,
@@ -94,6 +105,8 @@ async def main() -> None:
                 all_products_tool,
                 sales_tool,
                 all_sales_tool,
+                orders_tool,
+                all_orders_tool,
                 order_tool,
                 order_recovery_tool,
             ],
