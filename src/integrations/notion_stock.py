@@ -38,6 +38,8 @@ def parse_stock_page(page: dict) -> dict:
     # Prix en euros par unité indiquée dans la fiche (kg, L, etc.).
     unit_price = props.get("Prix unitaire (€)", {}).get("number")
 
+    supplier_email = props.get("Email fournisseur", {}).get("email")
+
     stock: dict = {}
 
     stock["ingredient"] = ingredient
@@ -47,6 +49,7 @@ def parse_stock_page(page: dict) -> dict:
     stock["supplier"] = supplier
     stock["last_delivery"] = last_delivery
     stock["unit_price"] = unit_price
+    stock["supplier_email"] = supplier_email
 
     return stock
 
