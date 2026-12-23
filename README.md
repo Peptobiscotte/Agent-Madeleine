@@ -8,8 +8,10 @@ l'effet d'un changement de prix sur un produit.
 
 ## Installation et lancement
 
-Prérequis : Python 3.13 et uv. Le fichier `.python-version` sélectionne cette
-version : Chainlit 2.12 ne prend pas en charge Python 3.14.
+Prérequis : uv et make. La commande d'installation installe Python 3.13 si
+nécessaire, puis synchronise les dépendances depuis `uv.lock` sans le modifier.
+Le fichier `.python-version` sélectionne Python 3.13 : Chainlit 2.12 ne prend
+pas en charge Python 3.14.
 
 ```bash
 make install
