@@ -1,7 +1,8 @@
 .PHONY: install run_cli run_notion_check run_ui
 
 install:
-	uv sync
+	uv python install 3.13
+	uv sync --locked
 
 run_cli:
 	uv run python -m src.interfaces.cli
