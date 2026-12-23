@@ -3,7 +3,8 @@
 Prototype local d'assistant pour Madeleine Croûton, boulangère-pâtissière.
 Il consulte dans Notion des données fictives de stocks, de catalogue et de
 ventes. Il peut consulter l'historique des commandes fournisseurs, envoyer une
-nouvelle commande par SMTP et l'enregistrer dans Notion.
+nouvelle commande par SMTP et l'enregistrer dans Notion, ainsi que simuler
+l'effet d'un changement de prix sur un produit.
 
 ## Installation et lancement
 
@@ -78,6 +79,7 @@ fermé à la sortie du CLI, y compris en cas d'erreur.
 | `get_all_stocks()` | Retourner toutes les fiches d'ingrédients, sans filtre, tri ou limite. |
 | `get_product(product)` | Consulter une fiche du catalogue, dont les prix et la marge enregistrée. |
 | `get_all_products()` | Retourner toutes les fiches du catalogue, y compris les produits indisponibles, sans filtre, tri ou limite. |
+| `simulate_profitability(product, new_price=None, price_delta=None, discount_percent=None, quantity=None)` | Comparer un scénario de prix au prix actuel avec des calculs Python, sans modifier Notion. |
 | `get_sales(date)` | Consulter les ventes d'une date au format `YYYY-MM-DD`. |
 | `get_all_sales()` | Récupérer l'historique complet pour analyser plusieurs dates. |
 | `get_orders(date)` | Consulter les commandes enregistrées à une date au format `YYYY-MM-DD`. |
@@ -97,9 +99,9 @@ Ce choix réduit le schéma des outils et le code métier à maintenir. La reche
 d'une fiche reste ciblée ; les questions globales utilisent une seule fonction
 sans langage de filtres générique.
 
-Les requêtes et la conversion des données sont réalisées par Python. La
-sélection des fiches dans la liste et les comparaisons demandées sont réalisées
-par le LLM : elles ne constituent pas un moteur de calcul déterministe et
+Les requêtes et la conversion des données sont réalisées par Python. Pour les
+outils de consultation, la sélection des fiches et les comparaisons demandées
+sont réalisées par le LLM : elles ne constituent pas un calcul déterministe et
 peuvent comporter des erreurs. Le prompt demande de conserver les unités, de
 signaler les valeurs inconnues et de ne pas comparer directement des prix par
 kg avec des prix par litre, par gramme ou par unité.
@@ -143,6 +145,39 @@ automatiquement la commande. Un succès SMTP n'atteste pas de la livraison,
 de la lecture du mail ou de la confirmation du fournisseur. Les stocks ne sont
 pas modifiés par une commande.
 
+## Troisième outil métier : simulation de prix
+
+Ce choix aide Madeleine à comparer un changement de prix avant de l'appliquer.
+L'outil relit le catalogue pour retrouver le produit, son prix TTC et son coût
+de revient, puis délègue les calculs à une fonction Python indépendante du LLM.
+Il est exposé dans le CLI via `simulate_profitability` et ne modifie pas Notion.
+
+Une seule modification est acceptée à la fois :
+
+- `new_price` : nouveau prix TTC en euros, positif ou nul.
+- `price_delta` : variation en euros, par exemple `0.10` pour dix centimes.
+- `discount_percent` : remise sur le prix actuel, entre 0 et 100.
+
+La quantité est facultative et doit être un entier positif. Sans quantité,
+seuls les résultats unitaires sont fournis, et les totaux restent à `None`.
+Une simulation au prix actuel peut utiliser `price_delta=0`.
+
+Exemples : « Quel est l'impact si j'augmente la baguette de 10 centimes ? »,
+« Et pour 200 baguettes ? » ou « Et avec une remise de 10 % ? ». Le modèle
+retrouve les paramètres dans la conversation et appelle le calcul pour chaque
+nouveau scénario. Un produit ambigu demande une précision.
+
+Les prix, le coût et les résultats sont arrondis au centime avec `Decimal`
+et `ROUND_HALF_UP`. Les écarts représentent le prix TTC moins le coût enregistré.
+La base fiscale du coût étant inconnue, ils restent indicatifs et ne sont pas
+des bénéfices nets. Le coût et le volume vendu sont supposés inchangés ; aucune
+variation de demande n'est prédite. La marge en pourcentage du catalogue est
+conservée et n'est pas recalculée par cet outil.
+
+Le calcul du prix nécessaire pour atteindre un pourcentage de marge cible
+est hors périmètre. L'agent ne doit pas déduire un prix d'une formule de marge
+supposée : il peut simuler un prix ou une variation choisis par Madeleine.
+
 ## Vérifications et périmètre
 
 Le parcours complet de commande a été confirmé manuellement par le développeur :
@@ -157,6 +192,12 @@ réelle de ces scénarios d'échec auprès des services externes.
 La consultation des commandes par date et de l'historique complet est vérifiée
 localement avec un modèle et des réponses Notion simulés, sans appel externe.
 
-Les stocks, le catalogue, les ventes et les commandes sont branchés au CLI.
-La fonction métier supplémentaire du troisième outil reste à développer.
+Les calculs de simulation et leur branchement dans le CLI et le graphe sont
+vérifiés localement avec un modèle et des réponses Notion simulés. La sélection
+et l'appel de cet outil par un véritable LLM ont été observés dans un test
+manuel. Cela ne valide pas les demandes de marge cible, hors périmètre du
+calcul ; le prompt rappelle cette limite.
+
+Les stocks, le catalogue, les ventes, les commandes et la simulation de prix
+sont branchés au CLI. La simulation constitue le troisième parcours métier.
 Le nombre d'outils ne valide pas à lui seul tous les parcours métier du sujet.
