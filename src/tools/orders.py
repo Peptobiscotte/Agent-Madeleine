@@ -8,12 +8,72 @@ from langchain.tools import tool
 from langchain_core.tools import BaseTool
 from notion_client import AsyncClient
 
+from ..integrations.notion_orders import find_orders, list_orders
 from ..integrations.notion_stock import find_stock
 from ..services.orders import (
     prepare_supplier_order,
     resume_supplier_order_recording,
     send_supplier_order,
 )
+
+
+def build_orders_tool(
+    client: AsyncClient,
+    data_source_id: str,
+) -> BaseTool:
+
+    @tool
+    async def get_orders(date: str) -> list[dict]:
+        """Read supplier orders recorded on one calendar date in Notion.
+
+        Prefer this tool for a single known date, including comparisons
+        between suppliers or questions about products ordered that day.
+        For multiple dates or the full history, use get_all_orders.
+
+        Args:
+            date: Calendar date in YYYY-MM-DD format, such as "2026-12-23".
+                Resolve the date using the conversation and system rules.
+
+        Returns:
+            All matching records, with pagination and all statuses included.
+            Each has reference, supplier, supplier_email, order_date,
+            ordered_products, estimated_price in euros, status, notes,
+            notion_page_id and notion_url. Products and notes remain text.
+            Optional missing fields are None, not zero. Amounts are estimates,
+            not confirmed expenses. A draft is not proof of an email sent.
+            An empty list means no records matched, not that no email was
+            sent. This tool only reads; it never sends or records an order.
+        """
+        return await find_orders(client, data_source_id, date)
+
+    return get_orders
+
+
+def build_all_orders_tool(
+    client: AsyncClient,
+    data_source_id: str,
+) -> BaseTool:
+
+    @tool
+    async def get_all_orders() -> list[dict]:
+        """Read the full supplier order history from Notion without filters.
+
+        Use for the full list, multiple dates, supplier history or status
+        comparisons. For a single known date, prefer get_orders. No arguments
+        are needed. All result pages and statuses, including drafts, are read.
+
+        Returns:
+            Records with reference, supplier, supplier_email, order_date,
+            ordered_products, estimated_price in euros, status, notes,
+            notion_page_id and notion_url. Products and notes remain text;
+            no filtering, sorting or totals are computed. Optional missing
+            fields are None. Amounts are estimates, not confirmed expenses.
+            An empty list means no records were returned, not that no email
+            was sent. This tool only reads and cannot send or recover orders.
+        """
+        return await list_orders(client, data_source_id)
+
+    return get_all_orders
 
 
 def build_supplier_order_tool(
