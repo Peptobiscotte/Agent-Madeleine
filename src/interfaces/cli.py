@@ -9,6 +9,10 @@ from ..agent.graph import build_graph
 from ..agent.llm import get_llm
 
 from ..integrations.notion import get_notion_client
+from ..tools.orders import (
+    build_supplier_order_recovery_tool,
+    build_supplier_order_tool,
+)
 from ..tools.stock import build_all_stocks_tool, build_stock_tool
 from ..tools.product import build_all_products_tool, build_product_tool
 from ..tools.sales import build_all_sales_tool, build_sales_tool
@@ -23,6 +27,15 @@ async def main() -> None:
     stock_source_id = os.environ["NOTION_STOCK_DATA_SOURCE_ID"]
     product_source_id = os.environ["NOTION_CATALOG_DATA_SOURCE_ID"]
     sales_source_id = os.environ["NOTION_SALES_DATA_SOURCE_ID"]
+    order_source_id = os.environ["NOTION_ORDER_DATA_SOURCE_ID"]
+    sender = os.environ["SMTP_FROM"]
+    smtp_config = {
+        "host": os.environ["SMTP_HOST"],
+        "port": int(os.environ["SMTP_PORT"]),
+        "username": os.environ["SMTP_USERNAME"],
+        "password": os.environ["SMTP_PASSWORD"],
+    }
+    pending_orders: dict[str, dict] = {}
     client = get_notion_client(token)
 
     try:
@@ -57,6 +70,20 @@ async def main() -> None:
             data_source_id=sales_source_id,
         )
 
+        order_tool = build_supplier_order_tool(
+            client=client,
+            stock_data_source_id=stock_source_id,
+            order_data_source_id=order_source_id,
+            sender=sender,
+            smtp_config=smtp_config,
+            pending_orders=pending_orders,
+        )
+        order_recovery_tool = build_supplier_order_recovery_tool(
+            client=client,
+            order_data_source_id=order_source_id,
+            pending_orders=pending_orders,
+        )
+
         llm = get_llm(llm_provider, llm_model)
         graph = build_graph(
             llm,
@@ -67,6 +94,8 @@ async def main() -> None:
                 all_products_tool,
                 sales_tool,
                 all_sales_tool,
+                order_tool,
+                order_recovery_tool,
             ],
         )
 

@@ -1,9 +1,10 @@
 import asyncio
 import os
+import json
 
 from dotenv import load_dotenv
 from ..integrations.notion import get_notion_client
-from ..integrations.notion_stock import find_stock
+# from ..integrations.notion_stock import find_stock
 
 
 async def main() -> None:
@@ -19,40 +20,40 @@ async def main() -> None:
         # print("Type :", identity["type"])
         # print("ID :", identity["id"], "\n")
 
-        res = await find_stock(
-            client, os.environ["NOTION_STOCK_DATA_SOURCE_ID"], "beurre"
-        )
-        print(res)
-
-        # database = await client.databases.retrieve(
-        #     database_id=os.environ["NOTION_ORDER_DATABASE_ID"],
+        # res = await find_stock(
+        #     client, os.environ["NOTION_STOCK_DATA_SOURCE_ID"], "beurre"
         # )
+        # print(res)
 
-        # for source in database["data_sources"]:
-        #     source_id = source["id"]
-        #     print("Source :", source["name"])
-        #     print("Source ID :", source_id)
+        database = await client.databases.retrieve(
+            database_id=os.environ["NOTION_ORDER_DATABASE_ID"],
+        )
 
-        #     # Structure de la table, même si elle est vide.
-        #     schema = await client.data_sources.retrieve(
-        #         data_source_id=source_id,
-        #     )
-        #     print(json.dumps(
-        #         schema["properties"],
-        #         ensure_ascii=False,
-        #         indent=2,
-        #     ))
+        for source in database["data_sources"]:
+            source_id = source["id"]
+            print("Source :", source["name"])
+            print("Source ID :", source_id)
 
-        #     # Une ligne d'exemple au maximum.
-        #     response = await client.data_sources.query(
-        #         data_source_id=source_id,
-        #         page_size=1,
-        #     )
-        #     print(json.dumps(
-        #         response["results"],
-        #         ensure_ascii=False,
-        #         indent=2,
-        #     ))
+            # Structure de la table, même si elle est vide.
+            schema = await client.data_sources.retrieve(
+                data_source_id=source_id,
+            )
+            print(json.dumps(
+                schema["properties"],
+                ensure_ascii=False,
+                indent=2,
+            ))
+
+            # Une ligne d'exemple au maximum.
+            response = await client.data_sources.query(
+                data_source_id=source_id,
+                page_size=1,
+            )
+            print(json.dumps(
+                response["results"],
+                ensure_ascii=False,
+                indent=2,
+            ))
 
     finally:
         await client.aclose()
