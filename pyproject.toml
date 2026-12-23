@@ -2,8 +2,9 @@
 name = "agent-madeleine"
 version = "0.1.0"
 description = "Assistant conversationnel pour la boulangerie Chez Madeleine"
-requires-python = ">=3.14"
+requires-python = ">=3.13,<3.14"
 dependencies = [
+    "chainlit>=2.12.0,<3",
     "langchain>=1.7.0",
     "langchain-mistralai>=1.2.1",
     "langgraph>=1.3.4",

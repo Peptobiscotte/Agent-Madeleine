@@ -5,4 +5,7 @@ README(2).md
 !.env.example
 .venv/
 __pycache__/
+.chainlit/*
+!.chainlit/config.toml
+.files/
 test.py
