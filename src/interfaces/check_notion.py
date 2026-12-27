@@ -1,62 +1,47 @@
 import asyncio
 import os
-import json
+import sys
 
 from dotenv import load_dotenv
+from notion_client.errors import NotionClientErrorBase
+
 from ..integrations.notion import get_notion_client
-# from ..integrations.notion_stock import find_stock
 
 
 async def main() -> None:
     load_dotenv()
 
-    token = os.environ["NOTION_TOKEN"]
-    client = get_notion_client(token)
+    databases = {
+        key: value.strip()
+        for key, value in os.environ.items()
+        if key.startswith("NOTION_") and key.endswith("_DATABASE_ID")
+    }
+    if not databases:
+        sys.exit("Aucune variable NOTION_*_DATABASE_ID trouvée.")
 
+    client = get_notion_client(os.environ["NOTION_TOKEN"])
+    failed = False
     try:
-        # identity = await client.users.me()
-        # print("Connexion Notion réussie.")
-        # print("Nom :", identity.get("name"))
-        # print("Type :", identity["type"])
-        # print("ID :", identity["id"], "\n")
+        for key, database_id in sorted(databases.items()):
+            try:
+                if not database_id:
+                    raise ValueError("ID de base vide")
+                database = await client.databases.retrieve(database_id=database_id)
+                sources = database.get("data_sources", [])
+                if len(sources) != 1:
+                    raise ValueError(f"{len(sources)} sources trouvées, une seule attendue")
+            except (NotionClientErrorBase, ValueError) as error:
+                print(f"{key} : {error}", file=sys.stderr)
+                failed = True
+                continue
 
-        # res = await find_stock(
-        #     client, os.environ["NOTION_STOCK_DATA_SOURCE_ID"], "beurre"
-        # )
-        # print(res)
-
-        database = await client.databases.retrieve(
-            database_id=os.environ["NOTION_ORDER_DATABASE_ID"],
-        )
-
-        for source in database["data_sources"]:
-            source_id = source["id"]
-            print("Source :", source["name"])
-            print("Source ID :", source_id)
-
-            # Structure de la table, même si elle est vide.
-            schema = await client.data_sources.retrieve(
-                data_source_id=source_id,
-            )
-            print(json.dumps(
-                schema["properties"],
-                ensure_ascii=False,
-                indent=2,
-            ))
-
-            # Une ligne d'exemple au maximum.
-            response = await client.data_sources.query(
-                data_source_id=source_id,
-                page_size=1,
-            )
-            print(json.dumps(
-                response["results"],
-                ensure_ascii=False,
-                indent=2,
-            ))
-
+            prefix = key.removesuffix("_DATABASE_ID")
+            print(f"{prefix}_DATA_SOURCE_ID={sources[0]['id']}")
     finally:
         await client.aclose()
+
+    if failed:
+        sys.exit(1)
 
 
 if __name__ == "__main__":
