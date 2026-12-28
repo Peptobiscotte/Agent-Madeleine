@@ -1,10 +1,13 @@
+import json
 import os
+
 import chainlit as cl
 from dotenv import load_dotenv
 
 from src.agent.factory import build_agent
+from src.interfaces.conversation import run_turn
 from src.integrations.notion import get_notion_client
-from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
+from langchain_core.messages import AIMessage, ToolMessage
 
 
 @cl.set_starters
@@ -56,7 +59,6 @@ async def on_chat_start() -> None:
 
     cl.user_session.set("notion_client", client)
     cl.user_session.set("graph", graph)
-    cl.user_session.set("previous_message_count", 0)
 
     config = {
         "configurable": {
@@ -75,14 +77,7 @@ async def on_message(message: cl.Message) -> None:
     graph = cl.user_session.get("graph")
     config = cl.user_session.get("graph_config")
 
-    result = await graph.ainvoke(
-        {"messages": [HumanMessage(content=content)]},
-        config=config,
-    )
-
-    previous_count = cl.user_session.get("previous_message_count", 0)
-    turn_messages = result["messages"][previous_count:]
-
+    turn_messages = await run_turn(graph, config, content)
     calls = {}
 
     for msg in turn_messages:
@@ -101,13 +96,13 @@ async def on_message(message: cl.Message) -> None:
                 step.input = call.get("args", {})
                 step.output = msg.content
                 step.is_error = msg.status == "error"
+                if isinstance(msg.content, str) and msg.content.startswith("{"):
+                    try:
+                        step.is_error |= bool(json.loads(msg.content).get("error"))
+                    except json.JSONDecodeError:
+                        pass
 
-    cl.user_session.set(
-        "previous_message_count",
-        len(result["messages"]),
-    )
-
-    response = result["messages"][-1]
+    response = turn_messages[-1]
     await cl.Message(content=response.text).send()
 
 

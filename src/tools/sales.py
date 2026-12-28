@@ -1,20 +1,21 @@
 from typing import Literal
 
-from langchain.tools import tool
-from notion_client import AsyncClient
 from langchain_core.tools import BaseTool
+from notion_client import AsyncClient
+from pydantic import StrictInt
 
 from ..integrations.notion_sales import find_sales, list_sales
 from ..services.sales import SalesQuery, summarize_sales
+from .reads import read_tool
 
 
 def build_sales_summary_tool(client: AsyncClient, data_source_id: str) -> BaseTool:
-    @tool
+    @read_tool
     async def get_sales_summary(
         start_date: str | None = None,
         end_date: str | None = None,
         sort_by: Literal["revenue", "quantity"] = "revenue",
-        limit: int | None = None,
+        limit: StrictInt | None = None,
     ) -> dict:
         """Calculate recorded sales totals, per-product rankings and revenue shares.
 
@@ -40,7 +41,7 @@ def build_sales_tool(
     data_source_id: str,
 ) -> BaseTool:
 
-    @tool
+    @read_tool
     async def get_sales(date: str) -> list[dict]:
         """List all recorded sales for one calendar date in Notion.
 
@@ -61,10 +62,6 @@ def build_sales_tool(
             or product filtering are computed. An empty list means no records
             were found for that date, not necessarily zero sales. A recorded
             quantity of zero is valid.
-
-        Raises:
-            ValueError: The date is empty, invalid or not in YYYY-MM-DD format,
-                or a returned sales record is missing a required field.
         """
         return await find_sales(client, data_source_id, date)
 
@@ -76,7 +73,7 @@ def build_all_sales_tool(
     data_source_id: str,
 ) -> BaseTool:
 
-    @tool
+    @read_tool
     async def get_all_sales() -> list[dict]:
         """List all recorded sales from Notion without filters.
 

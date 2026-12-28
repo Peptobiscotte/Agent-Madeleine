@@ -1,8 +1,8 @@
-from langchain.tools import tool
 from notion_client import AsyncClient
 from langchain_core.tools import BaseTool
 
 from ..integrations.notion_catalog import find_product, list_products
+from .reads import read_tool
 
 
 def build_product_tool(
@@ -10,7 +10,7 @@ def build_product_tool(
     data_source_id: str,
 ) -> BaseTool:
 
-    @tool
+    @read_tool
     async def get_product(product: str) -> dict:
         """Look up a product's catalog details in Notion.
 
@@ -35,7 +35,7 @@ def build_all_products_tool(
     data_source_id: str,
 ) -> BaseTool:
 
-    @tool
+    @read_tool
     async def get_all_products() -> list[dict]:
         """List all catalog products from Notion without filters.
 

@@ -1,6 +1,7 @@
 from notion_client import AsyncClient
 from notion_client.helpers import async_collect_paginated_api
 
+from ..validation import InvalidQuery
 from .notion import page_title, prefer_exact_titles
 
 
@@ -76,7 +77,7 @@ async def find_stock(
 
     ingredient = ingredient.strip()
     if ingredient == "":
-        raise ValueError("Name is empty")
+        raise InvalidQuery("Précise un ingrédient.")
 
     pages = await async_collect_paginated_api(
         client.data_sources.query,

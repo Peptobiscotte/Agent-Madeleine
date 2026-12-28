@@ -1,6 +1,7 @@
 from notion_client import AsyncClient
 from notion_client.helpers import async_collect_paginated_api
 
+from ..validation import InvalidQuery
 from .notion import page_title, prefer_exact_titles
 
 
@@ -94,7 +95,7 @@ async def find_product(
     """
     product = product.strip()
     if not product:
-        raise ValueError("Nom de produit vide.")
+        raise InvalidQuery("Précise un produit.")
 
     pages = await async_collect_paginated_api(
         client.data_sources.query,

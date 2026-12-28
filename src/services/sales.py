@@ -3,6 +3,8 @@ from datetime import date
 from decimal import Decimal, ROUND_HALF_UP
 from typing import Literal
 
+from ..validation import InvalidQuery, query_date
+
 
 @dataclass(frozen=True)
 class SalesQuery:
@@ -15,14 +17,14 @@ class SalesQuery:
 
     def __post_init__(self):
         for bound in (self.start_date, self.end_date):
-            if bound is not None and date.fromisoformat(bound).isoformat() != bound:
-                raise ValueError("Format de date attendu : YYYY-MM-DD.")
+            if bound is not None and query_date(bound) != bound:
+                raise InvalidQuery("Format de date attendu : YYYY-MM-DD.")
         if self.start_date and self.end_date and self.start_date > self.end_date:
-            raise ValueError("La date de début dépasse la date de fin.")
+            raise InvalidQuery("La date de début dépasse la date de fin.")
         if self.sort_by not in ("revenue", "quantity"):
-            raise ValueError("Classement inconnu.")
+            raise InvalidQuery("Classement inconnu.")
         if self.limit is not None and (type(self.limit) is not int or self.limit < 1):
-            raise ValueError("La limite doit être un entier positif.")
+            raise InvalidQuery("La limite doit être un entier positif.")
 
 
 def _rounded(value: Decimal) -> float:

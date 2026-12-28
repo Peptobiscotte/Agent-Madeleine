@@ -1,7 +1,9 @@
-from datetime import date as Date
+from math import isfinite
 
 from notion_client import AsyncClient
 from notion_client.helpers import async_collect_paginated_api
+
+from ..validation import query_date
 
 
 def parse_sales_page(page: dict) -> dict:
@@ -15,12 +17,12 @@ def parse_sales_page(page: dict) -> dict:
     product_name = product_name.strip()
 
     ca_euro = props.get("CA (€)", {}).get("number")
-    if ca_euro is None:
-        raise ValueError(f"CA manquant pour {product_name}.")
+    if type(ca_euro) not in (int, float) or not isfinite(ca_euro):
+        raise ValueError(f"CA manquant ou invalide pour {product_name}.")
 
     sold_quantity = props.get("Quantité vendue", {}).get("number")
-    if sold_quantity is None:
-        raise ValueError(f"Quantité vendue manquante pour {product_name}.")
+    if type(sold_quantity) not in (int, float) or not isfinite(sold_quantity):
+        raise ValueError(f"Quantité vendue manquante ou invalide pour {product_name}.")
 
     sale_date = props.get("Date", {}).get("date")
     date_value = sale_date.get("start") if sale_date else None
@@ -62,19 +64,7 @@ async def find_sales(
     An empty list means no records were found, not necessarily zero sales.
     """
 
-    date = date.strip()
-    if not date:
-        raise ValueError("Date de vente vide.")
-    try:
-        parsed_date = Date.fromisoformat(date)
-    except ValueError as error:
-        raise ValueError(
-            "Date de vente invalide : utilise le format YYYY-MM-DD."
-        ) from error
-    if parsed_date.isoformat() != date:
-        raise ValueError(
-            "La date de vente doit respecter le format YYYY-MM-DD."
-        )
+    date = query_date(date)
 
     pages = await async_collect_paginated_api(
         client.data_sources.query,

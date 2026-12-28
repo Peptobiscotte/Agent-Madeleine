@@ -1,9 +1,9 @@
-from langchain.tools import tool
 from langchain_core.tools import BaseTool
 from notion_client import AsyncClient
 
 from ..integrations.notion_catalog import find_product
 from ..services.profitability import calculate_profitability
+from .reads import read_tool
 
 
 def build_profitability_tool(
@@ -12,7 +12,7 @@ def build_profitability_tool(
 ) -> BaseTool:
     """Build a price simulation tool using the configured Notion catalog."""
 
-    @tool
+    @read_tool
     async def simulate_profitability(
         product: str,
         new_price: float | None = None,
@@ -52,7 +52,7 @@ def build_profitability_tool(
             recorded margin percentage. Costs and volume are held unchanged;
             no impact on demand is predicted. Totals are None without quantity.
             Returns product_not_found, ambiguous_product with candidates,
-            product_lookup_failed, or invalid_simulation when appropriate.
+            read errors, or invalid_simulation when appropriate.
             Ask for clarification on ambiguity or invalid scenario arguments.
             This tool reads the catalog without modifying prices or other data.
         """
@@ -63,13 +63,7 @@ def build_profitability_tool(
                 "message": "Précise le produit pour la simulation.",
             }
 
-        try:
-            product_data = await find_product(client, data_source_id, product)
-        except Exception:
-            return {
-                "error": "product_lookup_failed",
-                "message": "Impossible de lire le catalogue pour ce calcul.",
-            }
+        product_data = await find_product(client, data_source_id, product)
         if product_data.get("error"):
             return product_data
 

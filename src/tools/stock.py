@@ -1,8 +1,8 @@
-from langchain.tools import tool
 from notion_client import AsyncClient
 from langchain_core.tools import BaseTool
 
 from ..integrations.notion_stock import find_stock, list_stocks
+from .reads import read_tool
 
 
 def build_stock_tool(
@@ -10,7 +10,7 @@ def build_stock_tool(
     data_source_id: str,
 ) -> BaseTool:
 
-    @tool
+    @read_tool
     async def get_stock(ingredient: str) -> dict:
         """Look up an ingredient's stock and supplier details in Notion.
 
@@ -38,7 +38,7 @@ def build_all_stocks_tool(
     data_source_id: str,
 ) -> BaseTool:
 
-    @tool
+    @read_tool
     async def get_all_stocks() -> list[dict]:
         """List all ingredient stock records from Notion without filters.
 

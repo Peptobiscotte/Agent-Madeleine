@@ -2,6 +2,8 @@ import json
 
 from langchain_core.messages import AIMessage, HumanMessage
 
+from src.interfaces.conversation import run_turn
+
 
 def sales_response(rows):
     return {
@@ -93,3 +95,39 @@ async def test_february_rankings(agent, notion, sales, call_tool):
     second = await graph.ainvoke({"messages": [HumanMessage("Et en volume ?")]}, config)
     ranking = json.loads(second["messages"][-2].content)
     assert [p["quantity"] for p in ranking["products"]] == [1343, 622, 412]
+
+
+async def test_read_failures_allow_follow_up(agent, notion, sales, call_tool):
+    """GIVEN an invalid date, a timeout and a missing revenue field
+    WHEN a valid request follows the failed reads on the same thread
+    THEN each call has a safe reply and only the valid read reports totals.
+    """
+    graph, model = agent
+    config = {"configurable": {"thread_id": "recovery"}}
+    notion.data_sources.query.side_effect = [
+        TimeoutError("private details"),
+        sales_response([sales[1], dict(sales[2], ca_euro=None)]),
+        sales_response(sales),
+    ]
+    for args, code, retryable in [
+        ({"start_date": "2026-02-31"}, "invalid_input", False),
+        ({"limit": True}, "invalid_input", False),
+        ({}, "notion_unavailable", True),
+        ({}, "invalid_record", False),
+        ({}, None, False),
+    ]:
+        model.ainvoke.side_effect = [
+            call_tool("get_sales_summary", **args), AIMessage(content="Réponse"),
+        ]
+        turn = await run_turn(graph, config, "Quel est mon CA ?")
+        reply = turn[-2]
+        assert reply.tool_call_id == turn[0].tool_calls[0]["id"]
+        result = json.loads(reply.content)
+        if code:
+            assert result["error"] == code
+            assert result["retryable"] is retryable
+            assert "total_revenue" not in result
+            assert "private details" not in result["message"]
+        else:
+            assert result["total_revenue"] == 11809.70
+    assert notion.data_sources.query.await_count == 3

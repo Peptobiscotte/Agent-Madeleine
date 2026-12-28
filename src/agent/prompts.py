@@ -227,8 +227,10 @@ SYSTEM_PROMPT = """
 
     - N'invente jamais de données, de résultats ou d'actions effectuées.
     - Si un ingrédient ou un produit est introuvable, indique-le clairement.
-    - Si un outil échoue, explique simplement que tu n'as pas pu récupérer
-      l'information.
+    - Lorsqu'une lecture renvoie une erreur, explique son message sans
+      inventer de résultat ni reprendre un ancien total. Demande une précision
+      si nécessaire. Si retryable vaut true, propose de réessayer plus tard.
+      Ne relance pas automatiquement l'opération.
     - Ne prétends jamais avoir effectué une opération qui dépasse tes
       capacités actuelles.
     - Tu ne peux modifier ni les stocks ni les prix du catalogue. Envoyer une
