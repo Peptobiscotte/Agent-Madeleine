@@ -1,6 +1,8 @@
 from notion_client import AsyncClient
 from notion_client.helpers import async_collect_paginated_api
 
+from .notion import page_title, prefer_exact_titles
+
 
 def parse_product_page(page: dict) -> dict:
     """Convert a Notion product page into catalog data.
@@ -11,10 +13,7 @@ def parse_product_page(page: dict) -> dict:
     """
     props = page["properties"]
 
-    product_name = "".join(
-        fragment["plain_text"]
-        for fragment in props["Produit"]["title"]
-    ).strip()
+    product_name = page_title(page, "Produit")
     if not product_name:
         raise ValueError("Nom de produit manquant.")
 
@@ -109,10 +108,11 @@ async def find_product(
     if not pages:
         return {"error": "product_not_found"}
 
+    pages = prefer_exact_titles(pages, "Produit", product)
     if len(pages) == 1:
         return parse_product_page(pages[0])
 
     return {
         "error": "ambiguous_product",
-        "candidates": [parse_product_page(page)["product"] for page in pages],
+        "candidates": [page_title(page, "Produit") for page in pages],
     }

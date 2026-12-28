@@ -1,6 +1,8 @@
 from notion_client import AsyncClient
 from notion_client.helpers import async_collect_paginated_api
 
+from .notion import page_title, prefer_exact_titles
+
 
 def parse_stock_page(page: dict) -> dict:
     """
@@ -9,10 +11,7 @@ def parse_stock_page(page: dict) -> dict:
     """
     props = page["properties"]
 
-    ingredient = "".join(
-        fragment["plain_text"]
-        for fragment in props["Ingrédient"]["title"]
-    ).strip()
+    ingredient = page_title(page, "Ingrédient")
     if not ingredient:
         raise ValueError("Nom d'ingrédient manquant.")
 
@@ -70,7 +69,10 @@ async def find_stock(
     client: AsyncClient,
     data_source_id: str,
     ingredient: str,
+    *,
+    prefer_exact: bool = True,
 ) -> dict:
+    """Order placement opts out of disambiguation to require one Notion match."""
 
     ingredient = ingredient.strip()
     if ingredient == "":
@@ -88,16 +90,12 @@ async def find_stock(
     if not pages:
         return {"error": "ingredient_not_found"}
 
+    if prefer_exact:
+        pages = prefer_exact_titles(pages, "Ingrédient", ingredient)
     if len(pages) == 1:
         return parse_stock_page(pages[0])
 
-    parsed_data = []
-
-    for page in pages:
-        data = parse_stock_page(page)
-        parsed_data.append(data)
-
     return {
         "error": "ambiguous_ingredient",
-        "candidates": [data["ingredient"] for data in parsed_data],
+        "candidates": [page_title(page, "Ingrédient") for page in pages],
     }

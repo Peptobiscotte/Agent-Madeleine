@@ -133,7 +133,9 @@ def build_supplier_order_tool(
                 "notion_saved": False,
             }
         try:
-            stock = await find_stock(client, stock_data_source_id, ingredient)
+            stock = await find_stock(
+                client, stock_data_source_id, ingredient, prefer_exact=False,
+            )
         except Exception:
             return {
                 "error": "stock_lookup_failed",
