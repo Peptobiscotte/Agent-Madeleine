@@ -1,7 +1,7 @@
-from datetime import date as Date
-
 from notion_client import AsyncClient
 from notion_client.helpers import async_collect_paginated_api
+
+from ..validation import query_date
 
 
 def parse_order_page(page: dict) -> dict:
@@ -172,17 +172,7 @@ async def find_orders(
     page and include all matching statuses. An empty list means no records
     were found for that date. Notion errors propagate to the caller.
     """
-    if not isinstance(date, str) or not date.strip():
-        raise ValueError("Date de commande vide ou invalide.")
-    date = date.strip()
-    try:
-        parsed_date = Date.fromisoformat(date)
-    except ValueError as error:
-        raise ValueError(
-            "Date de commande invalide : utilise le format YYYY-MM-DD."
-        ) from error
-    if parsed_date.isoformat() != date:
-        raise ValueError("La date doit respecter le format YYYY-MM-DD.")
+    date = query_date(date)
 
     pages = await async_collect_paginated_api(
         client.data_sources.query,

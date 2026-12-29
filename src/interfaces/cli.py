@@ -3,10 +3,11 @@ import json
 import os
 
 from dotenv import load_dotenv
-from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
+from langchain_core.messages import AIMessage, ToolMessage
 
 from ..agent.factory import build_agent
 from ..integrations.notion import get_notion_client
+from .conversation import run_turn
 
 
 async def main() -> None:
@@ -17,7 +18,6 @@ async def main() -> None:
         graph = build_agent(client)
 
         config = {"configurable": {"thread_id": "madeleine-cli"}}
-        previous_message_count = 0
 
         while True:
             message = input("Madeleine > ")
@@ -28,14 +28,12 @@ async def main() -> None:
             if message.strip() == "":
                 continue
 
-            result = await graph.ainvoke(
-                {"messages": [HumanMessage(content=message)]},
-                config=config,
-            )
+            turn_messages = await run_turn(graph, config, message)
+            response = turn_messages[-1]
+            if response.response_metadata.get("local_error"):
+                print(response.text)
+                continue
 
-            # Ne pas recompter les messages des échanges précédents.
-            turn_messages = result["messages"][previous_message_count:]
-            previous_message_count = len(result["messages"])
             ai_messages = [
                 msg for msg in turn_messages if isinstance(msg, AIMessage)
             ]
@@ -56,7 +54,6 @@ async def main() -> None:
                         f"id={msg.tool_call_id} | résultat={msg.content}"
                     )
 
-            response = result["messages"][-1]
             print(response.text)
 
             tool_call_count = sum(len(msg.tool_calls) for msg in ai_messages)
@@ -86,7 +83,6 @@ async def main() -> None:
                 )
             else:
                 print("[TOKENS] Échange courant : métriques indisponibles.")
-            # print("\n\n", result["messages"], "\n\n")
 
     finally:
         await client.aclose()

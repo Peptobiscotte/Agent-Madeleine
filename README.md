@@ -17,12 +17,18 @@ pas en charge Python 3.14.
 make install
 ```
 
-Créer un fichier `.env` à partir de `.env.example`, puis renseigner la clé
+Pour vérifier le projet hors ligne, lancer `make test` après l'installation.
+Aucun fichier `.env` ni accès aux services externes n'est nécessaire pour les tests.
+
+Pour utiliser l'agent, créer un fichier `.env` à partir de `.env.example`, puis renseigner la clé
 Mistral, le fournisseur, le modèle, le jeton Notion et les identifiants des
 sources de stock, de catalogue, de ventes et de commandes. Les champs
 `DATABASE_ID` identifient les bases ; les champs `DATA_SOURCE_ID` identifient
 les sources à interroger.
 Les bases doivent être accessibles à l'intégration Notion.
+L'exemple utilise Mistral 5 Flash (`mistralai`, `mistral-5-flash`), le modèle
+retenu lors de la [série avancée](BENCHMARK.md#série-avancée).
+Un fichier `.env` existant conserve ses propres réglages.
 
 Renseigner aussi `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`
 et `SMTP_FROM`. L'envoi utilise STARTTLS avec vérification du certificat,
@@ -100,7 +106,7 @@ Chainlit est utilisé pour ce prototype ; sa documentation le signale comme
 
 - `src/integrations/` : client Notion, requêtes paginées et conversion des fiches.
 - `src/tools/` : fonctions métier exposées au modèle avec LangChain.
-- `src/services/` : validation, composition du mail, envoi et reprise des commandes.
+- `src/services/` : synthèse des ventes, simulation de prix et gestion des commandes.
 - `src/agent/` : modèle, prompt système, état et graphe LangGraph.
 - `src/interfaces/` : conversations CLI et Chainlit, et diagnostic Notion.
 
@@ -109,7 +115,7 @@ outils. `InMemorySaver` conserve les messages pendant la session ; ils sont
 perdus à l'arrêt du processus. Le client Notion est partagé par les outils et
 fermé à la sortie du CLI, y compris en cas d'erreur.
 
-`src/agent/factory.py` centralise la construction du modèle, des onze outils
+`src/agent/factory.py` centralise la construction du modèle, des douze outils
 et du graphe dans `build_agent(client)`. Chaque appel crée sa propre mémoire
 et ses commandes en attente. L'interface charge les variables d'environnement,
 crée le client Notion et assure sa fermeture. Le CLI et Chainlit utilisent
@@ -124,8 +130,9 @@ cette même fonction.
 | `get_product(product)` | Consulter une fiche du catalogue, dont les prix et la marge enregistrée. |
 | `get_all_products()` | Retourner toutes les fiches du catalogue, y compris les produits indisponibles, sans filtre, tri ou limite. |
 | `simulate_profitability(product, new_price=None, price_delta=None, discount_percent=None, quantity=None)` | Comparer un scénario de prix au prix actuel avec des calculs Python, sans modifier Notion. |
-| `get_sales(date)` | Consulter les ventes d'une date au format `YYYY-MM-DD`. |
-| `get_all_sales()` | Récupérer l'historique complet pour analyser plusieurs dates. |
+| `get_sales_summary(start_date=None, end_date=None, sort_by="revenue", limit=None)` | Calculer les totaux, les parts du CA et le classement par produit. |
+| `get_sales(date)` | Afficher les lignes individuelles d'une date au format `YYYY-MM-DD`. |
+| `get_all_sales()` | Afficher les lignes individuelles de tout l'historique. |
 | `get_orders(date)` | Consulter les commandes enregistrées à une date au format `YYYY-MM-DD`. |
 | `get_all_orders()` | Lire toutes les commandes, y compris les brouillons, pour consulter l'historique ou plusieurs dates. |
 | `place_supplier_order(ingredient, quantity, unit)` | Résoudre le fournisseur, envoyer le mail et enregistrer la commande. |
@@ -139,16 +146,18 @@ paginée, afin de récupérer toutes les lignes même si Notion répartit les
 résultats sur plusieurs réponses. La liste du catalogue conserve les produits
 indisponibles : leur disponibilité est une propriété explicite de chaque fiche.
 
-Ce choix réduit le schéma des outils et le code métier à maintenir. La recherche
-d'une fiche reste ciblée ; les questions globales utilisent une seule fonction
-sans langage de filtres générique.
+Pour les lectures et simulations, parmi les résultats de la recherche Notion,
+un nom exact unique est prioritaire après suppression des espaces aux extrémités
+et comparaison sans distinction de casse. En l'absence de correspondance exacte,
+une seule fiche partielle suffit. Plusieurs noms exacts ou plusieurs résultats
+partiels exigent une précision. Pour envoyer une commande, la recherche Notion
+doit toujours renvoyer une seule fiche.
 
-Les requêtes et la conversion des données sont réalisées par Python. Pour les
-outils de consultation, la sélection des fiches et les comparaisons demandées
-sont réalisées par le LLM : elles ne constituent pas un calcul déterministe et
-peuvent comporter des erreurs. Le prompt demande de conserver les unités, de
-signaler les valeurs inconnues et de ne pas comparer directement des prix par
-kg avec des prix par litre, par gramme ou par unité.
+Le modèle sélectionne encore les fiches et compare les données pour les stocks,
+les marges du catalogue et les commandes. Ces opérations peuvent comporter des
+erreurs. Le prompt demande de conserver les unités, de signaler les valeurs
+inconnues et de ne pas comparer directement des prix par kg avec des prix par
+litre, par gramme ou par unité.
 
 La liste complète augmente les tokens transmis et l'historique conversationnel.
 Cette approche est adaptée au petit jeu de données de démonstration ; une base
@@ -157,6 +166,45 @@ des agrégations validées dans le code. Les outils de lecture relisent Notion
 à chaque appel, sans cache applicatif. Le modèle peut réutiliser les résultats si
 ceux-ci suffisent à répondre à une relance ; il doit relire les données pour une
 actualisation demandée ou après une modification signalée.
+
+## Synthèse des ventes
+
+Pour « Quels sont les trois produits qui ont généré le plus de CA en février
+2026 ? », l'agent peut appeler l'outil suivant.
+
+```python
+get_sales_summary(
+    start_date="2026-02-01", end_date="2026-02-28", sort_by="revenue", limit=3
+)
+```
+
+Les deux bornes sont incluses. Sans bornes, le calcul porte sur tout l'historique.
+Pour une journée, l'outil passe deux dates identiques et interroge Notion sur
+cette date. Pour les autres périodes, Python filtre l'historique en mémoire.
+
+Python regroupe les lignes par produit et additionne les quantités et le CA
+enregistré. Le classement porte sur le CA (`revenue`) ou le volume (`quantity`).
+La limite conserve les ex æquo. Chaque part du CA utilise le total de la période
+avant application de la limite. Les montants et pourcentages sont arrondis à deux
+décimales avec `Decimal` et `ROUND_HALF_UP`.
+
+Le résultat indique les dates demandées, la première et la dernière date observées,
+le nombre de jours renseignés et le nombre de lignes. Dans le [jeu de référence](BENCHMARK.md#références-de-calcul),
+les 3 809,70 € couvrent les ventes enregistrées du 2 au 15 février. Les autres
+jours restent inconnus. Sans ligne, les totaux valent `null`. Un CA enregistré
+à zéro reste zéro et les parts sont alors indéfinies.
+
+## En cas d'erreur
+
+Les lectures signalent un échec avec un code `error`, un message en français et
+un indicateur `retryable`. Une fiche de vente invalide peut bloquer la synthèse
+de tout l'historique. L'outil ne fournit alors aucun total partiel. En cas
+d'indisponibilité temporaire, il est possible de renouveler la consultation.
+
+Après un échec du modèle ou d'un outil, le CLI et Chainlit permettent de poursuivre
+la conversation sans rejouer le tour. En cas de doute sur une commande, vérifier
+les envois SMTP et Notion avant de passer une nouvelle commande. Une interruption
+pendant l'envoi peut laisser un mail sans enregistrement ni reprise disponible.
 
 ## Commandes et reprise
 
@@ -223,6 +271,23 @@ est hors périmètre. L'agent ne doit pas déduire un prix d'une formule de marg
 supposée : il peut simuler un prix ou une variation choisis par Madeleine.
 
 ## Vérifications et périmètre
+
+```bash
+make test
+uv run pytest -q tests/unit
+uv run pytest -q tests/integration
+```
+
+La première commande lance les deux suites. Les tests unitaires couvrent les
+calculs de prix et de ventes. Les tests d'intégration utilisent les vrais outils
+et le graphe avec un modèle programmé et des services simulés. Les lignes de
+vente synthétiques reproduisent des totaux du benchmark. Elles ne constituent
+pas un export des 53 lignes originales.
+
+Pour contrôler le choix réel des outils et les réponses du modèle, rejouer
+[Q1 à Q5 puis Q6 à Q8](BENCHMARK.md) dans deux conversations distinctes.
+Pour Q3, Q6 et Q7, vérifier l'utilisation de la synthèse ou la réutilisation
+d'un résumé suffisant. Les résultats historiques précèdent cet outil.
 
 Le parcours complet de commande a été confirmé manuellement par le développeur :
 le LLM sélectionne l'outil, le mail est reçu dans la sandbox Mailtrap et une

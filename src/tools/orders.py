@@ -15,6 +15,7 @@ from ..services.orders import (
     resume_supplier_order_recording,
     send_supplier_order,
 )
+from .reads import read_tool
 
 
 def build_orders_tool(
@@ -22,7 +23,7 @@ def build_orders_tool(
     data_source_id: str,
 ) -> BaseTool:
 
-    @tool
+    @read_tool
     async def get_orders(date: str) -> list[dict]:
         """Read supplier orders recorded on one calendar date in Notion.
 
@@ -54,7 +55,7 @@ def build_all_orders_tool(
     data_source_id: str,
 ) -> BaseTool:
 
-    @tool
+    @read_tool
     async def get_all_orders() -> list[dict]:
         """Read the full supplier order history from Notion without filters.
 
@@ -133,7 +134,9 @@ def build_supplier_order_tool(
                 "notion_saved": False,
             }
         try:
-            stock = await find_stock(client, stock_data_source_id, ingredient)
+            stock = await find_stock(
+                client, stock_data_source_id, ingredient, prefer_exact=False,
+            )
         except Exception:
             return {
                 "error": "stock_lookup_failed",

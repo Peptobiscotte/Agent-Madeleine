@@ -10,7 +10,11 @@ from ..tools.orders import (
 )
 from ..tools.product import build_all_products_tool, build_product_tool
 from ..tools.profitability import build_profitability_tool
-from ..tools.sales import build_all_sales_tool, build_sales_tool
+from ..tools.sales import (
+    build_all_sales_tool,
+    build_sales_summary_tool,
+    build_sales_tool,
+)
 from ..tools.stock import build_all_stocks_tool, build_stock_tool
 from .graph import build_graph
 from .llm import get_llm
@@ -97,6 +101,7 @@ def build_agent(client: AsyncClient):
             product_tool,
             all_products_tool,
             profitability_tool,
+            build_sales_summary_tool(client, sales_source_id),
             sales_tool,
             all_sales_tool,
             orders_tool,
